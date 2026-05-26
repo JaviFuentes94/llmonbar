@@ -93,7 +93,7 @@ All rungs are **per-vehicle** so units stay consistent. Mass-transit modes (elec
 1. Clone or copy this directory anywhere. Note its absolute path.
 
    ```sh
-   git clone <wherever-this-lives> ~/Programming/llmonbar
+   git clone https://github.com/lovering810/llmonbar.git ~/Programming/llmonbar
    chmod +x ~/Programming/llmonbar/llmonbar.py
    ```
 
