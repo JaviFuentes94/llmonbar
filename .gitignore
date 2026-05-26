@@ -1,0 +1,25 @@
+# Python bytecode / caches
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments (if anyone uses one)
+.venv/
+venv/
+env/
+
+# Editor / OS noise
+.DS_Store
+*.swp
+.idea/
+.vscode/
+
+# Local backups from in-place edits
+*.bak
+*.bak.*
+*.tmp
+
+# Build artefacts (none expected today; future-proofing)
+build/
+dist/
+*.egg-info/

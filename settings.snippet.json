@@ -1,0 +1,22 @@
+{
+  "_comment": "Merge into ~/.claude/settings.json (or project .claude/settings.json). Replace ABSOLUTE_PATH below with the absolute path to llmonbar.py on your machine — e.g. /Users/you/Programming/llmonbar/llmonbar.py.",
+
+  "statusLine": {
+    "type": "command",
+    "command": "python3 ABSOLUTE_PATH statusline"
+  },
+
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ABSOLUTE_PATH stop"
+          }
+        ]
+      }
+    ]
+  }
+}
