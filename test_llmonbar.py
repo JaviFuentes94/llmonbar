@@ -402,6 +402,105 @@ class TranscriptParsingTest(unittest.TestCase):
             os.unlink(path)
 
 
+class SubAgentTranscriptTest(unittest.TestCase):
+    """Claude Code launches sub-agents (Explore, general-purpose, etc.) via
+    the Agent tool. Their transcripts live in <session_id>/subagents/
+    next to the parent .jsonl, with the same envelope shape. The parser
+    must fold them into the session's totals — otherwise we undercount
+    agentic sessions by 20-500%+ (most token usage lives in sub-agents).
+
+    Sets up a parent + sub-agent transcript pair on disk in the layout
+    Claude Code actually produces."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.project_dir = Path(self._tmp.name)
+        self.session_id = "5b55bb30-94ec-46d6-8428-78ba168b897f"
+        self.parent_path = self.project_dir / f"{self.session_id}.jsonl"
+        self.subagents_dir = self.project_dir / self.session_id / "subagents"
+        self.subagents_dir.mkdir(parents=True)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def _write(self, path, records):
+        with open(path, "w", encoding="utf-8") as f:
+            for r in records:
+                f.write(json.dumps(r) + "\n")
+
+    def test_subagent_tokens_fold_into_parent_totals(self):
+        # Parent: opus, 100/300 tokens
+        self._write(self.parent_path, [
+            {"message": {"role": "user", "content": "do thing"}},
+            {"message": {"role": "assistant", "model": "claude-opus-4-7",
+                         "usage": {"input_tokens": 100, "output_tokens": 300,
+                                   "cache_read_input_tokens": 0}}},
+        ])
+        # Sub-agent 1 (Explore on Haiku): 4000 cache_read, 50/200 fresh tokens
+        self._write(self.subagents_dir / "agent-aaa.jsonl", [
+            {"message": {"role": "assistant", "model": "claude-haiku-4-5",
+                         "usage": {"input_tokens": 50, "output_tokens": 200,
+                                   "cache_read_input_tokens": 4000}}},
+        ])
+        # Sub-agent 2 (general-purpose on Sonnet)
+        self._write(self.subagents_dir / "agent-bbb.jsonl", [
+            {"message": {"role": "assistant", "model": "claude-3-7-sonnet",
+                         "usage": {"input_tokens": 200, "output_tokens": 800,
+                                   "cache_read_input_tokens": 12000}}},
+        ])
+
+        t = eco.parse_transcript(str(self.parent_path))
+        self.assertEqual(t["turns"], 3)  # 1 parent + 2 sub-agents
+        self.assertEqual(t["in"],  100 + 50 + 200)
+        self.assertEqual(t["out"], 300 + 200 + 800)
+        self.assertEqual(t["cache_read"], 4000 + 12000)
+        self.assertSetEqual(
+            set(t["model_tokens"].keys()),
+            {"claude-opus-4-7", "claude-haiku-4-5", "claude-3-7-sonnet"},
+        )
+
+    def test_no_subagents_dir_is_fine(self):
+        # Parent only, no subagents/ dir at all — should just return parent totals
+        self._write(self.parent_path, [
+            {"message": {"role": "assistant", "model": "claude-opus-4-7",
+                         "usage": {"input_tokens": 10, "output_tokens": 50}}},
+        ])
+        # Note: we created the subagents/ dir in setUp; remove it
+        import shutil
+        shutil.rmtree(self.subagents_dir.parent)
+
+        t = eco.parse_transcript(str(self.parent_path))
+        self.assertEqual(t["turns"], 1)
+        self.assertEqual(t["out"], 50)
+
+    def test_empty_subagents_dir_is_fine(self):
+        # Parent + empty subagents/ — should not crash, just match parent totals
+        self._write(self.parent_path, [
+            {"message": {"role": "assistant", "model": "claude-opus-4-7",
+                         "usage": {"input_tokens": 10, "output_tokens": 50}}},
+        ])
+        t = eco.parse_transcript(str(self.parent_path))
+        self.assertEqual(t["turns"], 1)
+        self.assertEqual(t["out"], 50)
+
+    def test_subagent_synthetic_messages_also_filtered(self):
+        # Same <synthetic> filter applies inside sub-agent transcripts
+        self._write(self.parent_path, [
+            {"message": {"role": "assistant", "model": "claude-opus-4-7",
+                         "usage": {"input_tokens": 10, "output_tokens": 50}}},
+        ])
+        self._write(self.subagents_dir / "agent-aaa.jsonl", [
+            {"message": {"role": "assistant", "model": "claude-haiku-4-5",
+                         "usage": {"input_tokens": 20, "output_tokens": 100}}},
+            {"message": {"role": "assistant", "model": "<synthetic>",
+                         "usage": {"input_tokens": 0, "output_tokens": 0}}},
+        ])
+        t = eco.parse_transcript(str(self.parent_path))
+        # 2 real turns (parent + 1 sub-agent), <synthetic> skipped
+        self.assertEqual(t["turns"], 2)
+        self.assertNotIn("<synthetic>", t["model_tokens"])
+
+
 # ---------------------------------------------------------------------------
 # Token energy share annotations.
 # ---------------------------------------------------------------------------

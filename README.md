@@ -172,6 +172,8 @@ Calibrated from [Yu et al., "How Hungry is AI?" (arXiv:2505.09598)](https://arxi
 
 Token counts are observed directly from the transcript — `input_tokens`, `output_tokens`, `cache_read_input_tokens`, and `cache_creation_input_tokens` are distinct fields reported per turn — so we can weight them differently.
 
+**Sub-agent transcripts are included.** Claude Code launches sub-agents (Explore, general-purpose, custom) via the Agent tool. Their LLM calls don't appear in the parent transcript — they live in sibling JSONL files at `<session_id>/subagents/agent-*.jsonl`. The parser folds them into the session's totals; otherwise agentic sessions are under-counted by 20–500%+ (the bulk of tokens often lives in the sub-agents). The Stop hook still fires only once per parent session, but its summary reflects parent + sub-agent usage combined.
+
 The Stop summary and `/eco report` annotate each token type with the share of session energy it accounts for, so you can see the difference between a wordy model and a wordy user at a glance.
 
 **Sanity-check formula** — from [Crewdle's carbon-accounting-LLM-inference post](https://crewdle.com/blog/carbon-accounting-llm-inference/): `gCO₂/USD = 1000 · τ · (j / 3.6×10⁶) · PUE · CI`. Used to cross-check the per-token figures during the data refresh; not in the runtime path.
