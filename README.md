@@ -110,6 +110,33 @@ All rungs are **per-vehicle** so units stay consistent. Mass-transit modes (elec
 
 4. Restart Claude Code. You should see the eco statusline immediately.
 
+### Combining with another statusline
+
+If you already use a statusline plugin (e.g. [ccstatusline](https://www.npmjs.com/package/ccstatusline)), you can run both side by side using the included `statusline_combined.sh` wrapper. It pipes Claude Code's JSON to both commands and joins their output.
+
+1. Use `settings.combined.snippet.json` instead of `settings.snippet.json` when merging into `~/.claude/settings.json`. Replace `ABSOLUTE_PATH` with the path to your llmonbar directory (not the `.py` file).
+
+2. Set `LLMONBAR_OTHER_STATUSLINE` to the other statusline command. You can set it in your shell profile or in the `env` block of `settings.json`:
+
+   ```jsonc
+   // in ~/.claude/settings.json
+   "env": {
+     "LLMONBAR_OTHER_STATUSLINE": "npx -y ccstatusline@latest"
+   },
+   "statusLine": {
+     "type": "command",
+     "command": "bash ~/Programming/llmonbar/statusline_combined.sh"
+   }
+   ```
+
+3. Restart Claude Code. Both statuslines appear on one line:
+
+   ```
+   ⎇ main | feat/xyz  🌍 6.71g 🚲 · 82mL 💧 · 3 turns
+   ```
+
+If `LLMONBAR_OTHER_STATUSLINE` is unset, the wrapper runs llmonbar alone.
+
 ## CLI reference
 
 ```

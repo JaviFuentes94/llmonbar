@@ -1,0 +1,26 @@
+{
+  "_comment": "Combined statusline: llmonbar + another statusline command. Merge into ~/.claude/settings.json, replacing ABSOLUTE_PATH with the path to your llmonbar directory. Set LLMONBAR_OTHER_STATUSLINE to the command you want to combine with (e.g. 'npx -y ccstatusline@latest').",
+
+  "env": {
+    "LLMONBAR_OTHER_STATUSLINE": "npx -y ccstatusline@latest"
+  },
+
+  "statusLine": {
+    "type": "command",
+    "command": "bash ABSOLUTE_PATH/statusline_combined.sh"
+  },
+
+  "hooks": {
+    "Stop": [
+      {
+        "matcher": ".*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 ABSOLUTE_PATH/llmonbar.py stop"
+          }
+        ]
+      }
+    ]
+  }
+}
